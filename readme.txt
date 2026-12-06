@@ -5,7 +5,7 @@ Tags: CIAM, CIM, Registration, Social Login, Oauth, Graph API, Facebook Connect,
 
 Requires at least: 4.2
 Tested up to: 5.8
-Stable tag: 6.5.1
+Stable tag: 6.5.2
 License: Apache v2.0
 
 Integrate your WordPress site with SAP Customer Data Cloud.
@@ -228,6 +228,9 @@ For question about installations or configuration, please contact your account m
 
 = 6.5.1=
 * Fixed a logout issue with dynamic session
+
+= 6.5.2=
+* Security fixes
 
 == FAQ ==
 
