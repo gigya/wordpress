@@ -67,11 +67,23 @@ class GigyaLoginAjax {
 		/* Initialize Gigya user */
 		$this->gigya_user = $data['user'];
 
-		/* Checking if the Gigya UID is a number.
-		* When the Gigya UID is a number, it means
-		* we already notifyRegistration for Gigya
-		* and the Gigya UID is the WP UID. */
-		if ( is_numeric( $this->gigya_user['UID'] ) && $this->gigya_user['isSiteUID'] == true && ( is_object( $wp_user = get_userdata( $this->gigya_user['UID'] ) ) ) ) {
+		/* The signature above validates ownership of $data['UID'] only.
+		 * The account to act on must therefore be the signed UID. */
+		if ( ! isset( $this->gigya_user['UID'] ) || (string) $this->gigya_user['UID'] !== (string) $data['UID'] ) {
+			$this->logger->debug( 'Login failed: ' . $login_validate_error, $data['UID'] );
+			wp_send_json_error( array( 'msg' => __( $login_validate_error ) ) );
+		}
+
+		/* Resolve the WordPress account strictly through the gigya_uid
+		 * meta mapping for the signed UID. A Gigya UID is never treated
+		 * as a WordPress user ID. */
+		$mapped_users = get_users( array(
+			'meta_key'   => 'gigya_uid',
+			'meta_value' => $data['UID'],
+		) );
+		$wp_user = ! empty( $mapped_users ) ? $mapped_users[0] : false;
+
+		if ( is_object( $wp_user ) ) {
 			/* Log the user in */
 			$this->login( $wp_user );
 		} else {
