@@ -800,7 +800,10 @@ class GigyaAction {
 		if ( empty( $url ) ) {
 			return $avatar;
 		}
-		$alt = empty( $alt ) ? get_user_meta( $id, "first_name", true ) : $alt;
+		$alt  = empty( $alt ) ? get_user_meta( $id, "first_name", true ) : $alt;
+		$url  = esc_url( $url );
+		$alt  = esc_attr( $alt );
+		$size = intval( $size );
 
 		return "<img src='{$url}' alt='{$alt}' width='{$size}' height='{$size}'>";
 	}
