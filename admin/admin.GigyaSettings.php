@@ -198,6 +198,14 @@ class GigyaSettings {
 	 * @throws Exception
 	 */
 	public static function onSave() {
+		/* Only administrators may change plugin settings, and the request
+		 * must carry a valid nonce from the settings form. This blocks
+		 * forged submissions from reaching the option writes below. */
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( __( 'You do not have sufficient permissions to change these settings.' ) );
+		}
+		check_admin_referer( 'update-options', 'update_options_nonce' );
+
 		$cms    = new gigyaCMS();
 		$logger = new GigyaLogger();
 
