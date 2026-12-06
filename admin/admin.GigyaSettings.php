@@ -44,7 +44,8 @@ class GigyaSettings {
 		//Adding variables to gigya_Admin.js
 		$params = array(
 			'max_execution_time'    => intval( ini_get( 'max_execution_time' ) ) * 1000,
-			'offline_sync_min_freq' => GIGYA__OFFLINE_SYNC_MIN_FREQ
+			'offline_sync_min_freq' => GIGYA__OFFLINE_SYNC_MIN_FREQ,
+			'out_of_sync_nonce'     => wp_create_nonce( 'gigya_get_out_of_sync_users' )
 		);
 
 		$params = apply_filters( 'gigya_admin_params', $params );

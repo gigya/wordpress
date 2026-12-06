@@ -87,7 +87,6 @@ class GigyaAction {
 		add_filter( 'cron_schedules', array( $this, 'getOfflineSyncSchedules' ) );
 		add_action( 'wp_ajax_get_out_of_sync_users', array( $this, 'getOutOfSyncUsers' ) );
 		add_action( 'get_out_of_sync_users', array( $this, 'getOutOfSyncUsers' ) );
-		add_action( 'wp_ajax_nopriv_get_out_of_sync_users', array( $this, 'getOutOfSyncUsers' ) );
 
 	}
 
@@ -691,6 +690,13 @@ class GigyaAction {
 	 * the file will be generated inside GIGYA__USER_FILES folder.
 	 */
 	public function getOutOfSyncUsers() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( 'Unauthorized', 403 );
+
+			return;
+		}
+		check_ajax_referer( 'gigya_get_out_of_sync_users', 'nonce' );
+
 		$gigya_uid = get_user_meta(get_current_user_id(), 'gigya_uid', true);
 		if ( ! is_dir( GIGYA__USER_FILES ) ) {
 
