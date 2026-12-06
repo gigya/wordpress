@@ -385,7 +385,8 @@
 				type: 'POST',
 				url: gigyaParams.ajaxurl,
 				data: {
-					action: 'get_out_of_sync_users'
+					action: 'get_out_of_sync_users',
+					nonce: gigyaAdminParams.out_of_sync_nonce
 				}
 			};
 			var req = $.ajax(options);

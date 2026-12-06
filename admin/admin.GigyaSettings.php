@@ -44,7 +44,8 @@ class GigyaSettings {
 		//Adding variables to gigya_Admin.js
 		$params = array(
 			'max_execution_time'    => intval( ini_get( 'max_execution_time' ) ) * 1000,
-			'offline_sync_min_freq' => GIGYA__OFFLINE_SYNC_MIN_FREQ
+			'offline_sync_min_freq' => GIGYA__OFFLINE_SYNC_MIN_FREQ,
+			'out_of_sync_nonce'     => wp_create_nonce( 'gigya_get_out_of_sync_users' )
 		);
 
 		$params = apply_filters( 'gigya_admin_params', $params );
@@ -197,6 +198,14 @@ class GigyaSettings {
 	 * @throws Exception
 	 */
 	public static function onSave() {
+		/* Only administrators may change plugin settings, and the request
+		 * must carry a valid nonce from the settings form. This blocks
+		 * forged submissions from reaching the option writes below. */
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( __( 'You do not have sufficient permissions to change these settings.' ) );
+		}
+		check_admin_referer( 'update-options', 'update_options_nonce' );
+
 		$cms    = new gigyaCMS();
 		$logger = new GigyaLogger();
 
