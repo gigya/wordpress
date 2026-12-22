@@ -74,14 +74,23 @@ class GigyaLoginAjax {
 			wp_send_json_error( array( 'msg' => __( $login_validate_error ) ) );
 		}
 
-		/* Resolve the WordPress account strictly through the gigya_uid
-		 * meta mapping for the signed UID. A Gigya UID is never treated
-		 * as a WordPress user ID. */
+		/* From here on, $data['UID'] is covered by the validated signature. GigyaAction only trusts this value. */
+		GigyaAction::$validated_gigya_uid = (string) $data['UID'];
+
+		/* Resolve the WordPress account through the gigya_uid
+		 * meta mapping for the signed UID. */
 		$mapped_users = get_users( array(
 			'meta_key'   => 'gigya_uid',
 			'meta_value' => $data['UID'],
 		) );
 		$wp_user = ! empty( $mapped_users ) ? $mapped_users[0] : false;
+
+		/* After socialize.notifyRegistration, SAP CDC identifies the user by their WordPress user ID (isSiteUID).
+		 * $data['UID'] is covered by the signature validated above, so it is safe to use as the WordPress user ID.
+		 * Never use the unsigned $this->gigya_user['UID'] for this. */
+		if ( ! $wp_user and is_numeric( $data['UID'] ) and filter_var( $this->gigya_user['isSiteUID'] ?? false, FILTER_VALIDATE_BOOLEAN ) ) {
+			$wp_user = get_userdata( $data['UID'] );
+		}
 
 		if ( is_object( $wp_user ) ) {
 			/* Log the user in */

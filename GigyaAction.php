@@ -17,6 +17,14 @@ use WP_User;
  * The main plugin class.
  */
 class GigyaAction {
+	/**
+	 * The SAP CDC UID whose signature was validated during the current request. Set only by the login handlers
+	 * (GigyaRaasAjax, GigyaLoginAjax), after validation. Never take a UID from $_POST for saving or for sending to SAP CDC.
+	 *
+	 * @var string|null
+	 */
+	public static $validated_gigya_uid = null;
+
 	protected $login_options;
 	protected $global_options;
 	protected $session_options;
@@ -352,7 +360,7 @@ class GigyaAction {
 		$session_options = $this->getSessionOptions();
 
 		$return = array(
-			$_POST['expiration'],
+			intval( $_POST['expiration'] ),
 			time() + $session_options['session_duration'],
 		);
 
@@ -361,9 +369,7 @@ class GigyaAction {
 			$return[] = $this->gigyaSyncLoginSession( 'raas', $session_options, $expiration );
 		}
 
-		echo json_encode( $return );
-
-		wp_die();
+		wp_send_json( $return );
 	}
 
 	public function ajaxScreenSetError() {
@@ -552,14 +558,13 @@ class GigyaAction {
 			$gigya_uid = get_user_meta($account->ID, 'gigya_uid', true );
 			$this->logger->info( 'Login: No POST action specified, it is possible that an admin logged in through the WordPress login page and not the SAP CDC screen-sets.', ( $gigya_uid !== false ? $gigya_uid : '' ) );
 		} else {
-			/* RaaS Login */
+			/* RaaS Login. Update Gigya UID in WordPress user meta if it isn't set already. Only a UID validated in this request is trusted. */
 			if ( $_POST['action'] === 'gigya_raas' ) {
-				/* Update Gigya UID in WordPress user meta if it isn't set already */
-				if ( isset( $_POST['data']['UID'] ) ) {
+				if ( self::$validated_gigya_uid !== null ) {
 					$wp_gigya_uid = get_user_meta( $account->ID, 'gigya_uid', true );
 					if ( empty( $wp_gigya_uid ) ) {
-						add_user_meta( $account->ID, 'gigya_uid', $_POST['data']['UID'] );
-					} elseif ( $wp_gigya_uid !== $_POST['data']['UID'] ) {
+						add_user_meta( $account->ID, 'gigya_uid', self::$validated_gigya_uid );
+					} elseif ( $wp_gigya_uid !== self::$validated_gigya_uid ) {
 						wp_send_json_error( array( 'msg' => __( 'Oops! Someone is already registered with the email' ) ) );
 					}
 				}
@@ -588,9 +593,9 @@ class GigyaAction {
 	 * @throws Exception
 	 */
 	public function userRegister( $uid ) {
-		/* Registered through RaaS */
-		if ( isset( $_POST['data']['UID'] ) ) {
-			add_user_meta( $uid, 'gigya_uid', $_POST['data']['UID'] );
+		/* Registered through RaaS. Only a UID validated in this request is trusted. */
+		if ( self::$validated_gigya_uid !== null ) {
+			add_user_meta( $uid, 'gigya_uid', self::$validated_gigya_uid );
 		}
 		/* New user was registered through our custom extra-details form. */
 		if ( isset( $_POST['form_name'] ) and $_POST['form_name'] == 'registerform-gigya-extra' and ! empty( $_POST['gigyaUID'] ) ) {
@@ -603,7 +608,7 @@ class GigyaAction {
 			if ( ! empty( $_POST['data'] ) and ! empty( $_POST['data']['UID'] ) ) {
 
 				// We check if we can count on the email.
-				if ( $_POST['data']['user']['email_not_verified'] == true ) {
+				if ( $_POST['data']['user']['email_not_verified'] ) {
 					// The mail is NOT verified, so we save Gigya's UID to DB
 					// and do nothing.
 					add_user_meta( $uid, 'gigya_uid', $_POST['data']['UID'] );
@@ -679,6 +684,8 @@ class GigyaAction {
 	 */
 	public function ajaxCleanDB() {
 		if ( current_user_can( 'manage_options' ) ) {
+			check_ajax_referer( 'gigya_clean_db', 'nonce' );
+
 			require_once GIGYA__PLUGIN_DIR . 'install.php';
 			GigyaInstall::cleanDB();
 		}
@@ -713,16 +720,16 @@ class GigyaAction {
 		} catch ( GSApiException $e ) {
 			$message = "While trying to generate SAP CDC reports: There was an error getting the data from SAP servers, callID: " . $e->getCallId() . ', Error Code: ' . $e->getErrorCode();
 
-			wp_send_json_error( $message );
 			$this->logger->error( $message, ( $gigya_uid !== false ) ? $gigya_uid : '' );
+			wp_send_json_error( $message );
 
 			return;
 
 		} catch ( GSException $e ) {
 			$message = "While trying to generate SAP CDC reports: Could not reach SAP server: " . $e->errorMessage;
 
-			wp_send_json_error( $message );
 			$this->logger->error( $message, ( $gigya_uid !== false ) ? $gigya_uid : '' );
+			wp_send_json_error( $message );
 
 			return;
 		}
@@ -743,14 +750,17 @@ class GigyaAction {
 				$merged_array = array();
 			}
 
-			$file = fopen( GIGYA__USER_FILES . $file_name . '_' . date( "Y-m-d_H-i-s" ) . ".csv", 'w' );
+			/* Make the report name harder to guess */
+			$full_file_name = $file_name . '_' . date( "Y-m-d_H-i-s" ) . '_' . bin2hex( random_bytes( 16 ) ) . '.csv';
+
+			$file = fopen( GIGYA__USER_FILES . $full_file_name, 'w' );
 			if ( strstr( $file_name, GigyaReportGenerator::$SAP_users_not_existing_in_WP ) !== false ) {
 				fputcsv( $file, array( 'UID', 'Email' ) );
 			} else {
 				fputcsv( $file, array( 'ID', 'Email' ) );
 			}
 			if ( ! empty( $merged_array ) ) {
-				$message .= '<br>* ' . $file_name . '_' . date( "Y-m-d_H-i-s" ) . '.csv';
+				$message .= '<br>* ' . $full_file_name;
 				foreach ( $merged_array as $user ) {
 					fputcsv( $file, $user );
 				}

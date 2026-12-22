@@ -45,7 +45,8 @@ class GigyaSettings {
 		$params = array(
 			'max_execution_time'    => intval( ini_get( 'max_execution_time' ) ) * 1000,
 			'offline_sync_min_freq' => GIGYA__OFFLINE_SYNC_MIN_FREQ,
-			'out_of_sync_nonce'     => wp_create_nonce( 'gigya_get_out_of_sync_users' )
+			'out_of_sync_nonce'     => wp_create_nonce( 'gigya_get_out_of_sync_users' ),
+			'clean_db_nonce'        => wp_create_nonce( 'gigya_clean_db' )
 		);
 
 		$params = apply_filters( 'gigya_admin_params', $params );
@@ -266,6 +267,12 @@ class GigyaSettings {
 				}
 			};
 		} elseif ( isset( $_POST['gigya_login_settings'] ) ) {
+			$has_error = self::isUnsafeLoginVerificationMode( $_POST['gigya_login_settings'], $logger );
+			if ( $has_error ) {
+				/* Prevent updating values */
+				self::_keepOldApiValues( GIGYA__SETTINGS_LOGIN );
+			}
+
 			/*
 			 * When we turn on the Gigya's social login plugin, we also turn on the WP 'Membership: Anyone can register' option
 			 */
@@ -275,7 +282,9 @@ class GigyaSettings {
 				update_option( 'users_can_register', 0 );
 			}
 
-			$logger->info( '"User Management Settings" page was saved successfully.' );
+			if ( ! $has_error ) {
+				$logger->info( '"User Management Settings" page was saved successfully.' );
+			}
 		} elseif ( isset( $_POST['gigya_field_mapping_settings'] ) ) {
 			$has_error   = false;
 			$has_warning = false;
@@ -617,6 +626,50 @@ class GigyaSettings {
 		}
 
 		return true;
+	}
+
+	/**
+	 * "UID and email" login verification matches WordPress users by email, which is only safe if SAP CDC never issues
+	 * a session for an unverified email. Checks the site's SAP CDC policies and adds a settings error if that is not
+	 * guaranteed, including when the policies cannot be retrieved.
+	 *
+	 * @param array       $login_settings The submitted User Management settings
+	 * @param GigyaLogger $logger
+	 *
+	 * @return bool True if the settings must not be saved
+	 */
+	private static function isUnsafeLoginVerificationMode( $login_settings, $logger ) {
+		if ( ( $login_settings['mode'] ?? '' ) !== 'raas'
+		     or ( $login_settings['login_verification_mode'] ?? '' ) !== 'uid_and_email' ) {
+			return false;
+		}
+
+		/* GigyaApiHelper supports both the secret key and RSA private key auth modes, and throws on any API error */
+		$gigya_api_helper = new GigyaApiHelper( GIGYA__API_KEY, GIGYA__USER_KEY, GIGYA__AUTH_KEY, GIGYA__API_DOMAIN, GIGYA__AUTH_MODE );
+		try {
+			$response = $gigya_api_helper->sendApiCall( 'accounts.getPolicies', [ 'sections' => 'accountOptions' ] )->getData()->serialize();
+		} catch ( Exception $e ) {
+			$response = null;
+		}
+
+		if ( empty( $response ) or ! is_array( $response ) ) {
+			add_settings_error( 'gigya_login_settings', 'gigya_validate', __( 'Error: Could not retrieve the SAP CDC email verification policy, so "Using SAP CDC UID and email address" cannot be enabled. Check the global configuration settings, or use "Using SAP Customer Data Cloud UID".' ), 'error' );
+			$logger->error( 'User Management Settings page error: could not retrieve the SAP CDC email verification policy. Settings were not saved.' );
+
+			return true;
+		}
+
+		$verify_email           = ! empty( $response['accountOptions']['verifyEmail'] );
+		$allow_unverified_login = ! empty( $response['accountOptions']['allowUnverifiedLogin'] );
+
+		if ( ! $verify_email or $allow_unverified_login ) {
+			add_settings_error( 'gigya_login_settings', 'gigya_validate', __( 'Error: Your SAP CDC site allows login with an unverified email address, so "Using SAP CDC UID and email address" cannot be enabled. Require email verification before login in SAP CDC, or use "Using SAP Customer Data Cloud UID".' ), 'error' );
+			$logger->error( 'User Management Settings page error: login verification mode "UID and email" rejected, because the SAP CDC policy allows login with an unverified email. Settings were not saved.' );
+
+			return true;
+		}
+
+		return false;
 	}
 
 	private static function setError( $errorCode, $errorMessage, $callId = null ) {
