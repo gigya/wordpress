@@ -23,7 +23,11 @@ define( 'GIGYA__MINIMUM_PHP_VERSION', '7.0' );
 define( 'GIGYA__VERSION', '6.5.1' );
 define( 'GIGYA__PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'GIGYA__PLUGIN_URL', plugin_dir_url( __FILE__ ) );
-define( 'GIGYA__LOG_FILE', GIGYA__PLUGIN_DIR . 'log/sap_cdc.log' );
+define( 'GIGYA__LEGACY_LOG_FILE', GIGYA__PLUGIN_DIR . 'log/sap_cdc.log' );
+/* The log name is derived from a site secret so it can't be guessed, since the folder may be web-accessible (e.g. on nginx, which ignores .htaccess) */
+define( 'GIGYA__LOG_FILE', defined( 'SECURE_AUTH_KEY' )
+	? GIGYA__PLUGIN_DIR . 'log/sap_cdc_' . substr( hash_hmac( 'sha256', 'gigya_log_file', SECURE_AUTH_KEY ), 0, 32 ) . '.log'
+	: GIGYA__LEGACY_LOG_FILE );
 define( 'GIGYA__USER_FILES', GIGYA__PLUGIN_DIR . 'user_files/' );
 define( 'GIGYA__DEFAULT_JS_CDN', 'https://cdns.gigya.com/js/socialize.js' );
 define( 'GIGYA__LOG_LIMIT', 50 );

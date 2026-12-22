@@ -741,14 +741,17 @@ class GigyaAction {
 				$merged_array = array();
 			}
 
-			$file = fopen( GIGYA__USER_FILES . $file_name . '_' . date( "Y-m-d_H-i-s" ) . ".csv", 'w' );
+			/* Make the report name harder to guess */
+			$full_file_name = $file_name . '_' . date( "Y-m-d_H-i-s" ) . '_' . bin2hex( random_bytes( 16 ) ) . '.csv';
+
+			$file = fopen( GIGYA__USER_FILES . $full_file_name, 'w' );
 			if ( strstr( $file_name, GigyaReportGenerator::$SAP_users_not_existing_in_WP ) !== false ) {
 				fputcsv( $file, array( 'UID', 'Email' ) );
 			} else {
 				fputcsv( $file, array( 'ID', 'Email' ) );
 			}
 			if ( ! empty( $merged_array ) ) {
-				$message .= '<br>* ' . $file_name . '_' . date( "Y-m-d_H-i-s" ) . '.csv';
+				$message .= '<br>* ' . $full_file_name;
 				foreach ( $merged_array as $user ) {
 					fputcsv( $file, $user );
 				}

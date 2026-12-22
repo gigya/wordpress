@@ -21,7 +21,18 @@ class GigyaLogger {
 		$this->gigya_uid         = get_user_meta( get_current_user_id(), 'gigya_uid', true );
 		$this->gigya_uid         = ( $this->gigya_uid !== false ) ? $this->gigya_uid : $this->default_user_name;
 
+		self::migrateLegacyLogFile();
+	}
 
+	/**
+	 * Older versions wrote the log to a fixed, guessable file name. Move it to the current (unguessable) name once.
+	 */
+	private static function migrateLegacyLogFile() {
+		if ( GIGYA__LOG_FILE !== GIGYA__LEGACY_LOG_FILE and file_exists( GIGYA__LEGACY_LOG_FILE ) and ! file_exists( GIGYA__LOG_FILE ) ) {
+			if ( ! @rename( GIGYA__LEGACY_LOG_FILE, GIGYA__LOG_FILE ) ) {
+				error_log( 'Could not rename the SAP CDC log file from ' . GIGYA__LEGACY_LOG_FILE . ' to ' . GIGYA__LOG_FILE );
+			}
+		}
 	}
 
 	/**
