@@ -258,7 +258,8 @@
 				type: 'POST',
 				data: {
 					data: '',
-					action: 'clean_db'
+					action: 'clean_db',
+					nonce: gigyaAdminParams.clean_db_nonce
 				}
 			};
 

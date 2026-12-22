@@ -76,6 +76,9 @@ class GigyaRaasAjax {
 			wp_send_json_error( $raas_validate_error );
 		}
 
+		/* From here on, $data['UID'] is covered by the validated signature. GigyaAction only trusts this value. */
+		GigyaAction::$validated_gigya_uid = (string) $data['UID'];
+
 		/* Initialize Gigya account */
 		$gigyaCMS            = new GigyaCMS();
 		$getAccountInfoError = array( 'msg' => __( 'Oops! Something went wrong during your login process. Please try to login again.' ) );
