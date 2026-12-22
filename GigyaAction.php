@@ -352,7 +352,7 @@ class GigyaAction {
 		$session_options = $this->getSessionOptions();
 
 		$return = array(
-			$_POST['expiration'],
+			intval( $_POST['expiration'] ),
 			time() + $session_options['session_duration'],
 		);
 
@@ -361,9 +361,7 @@ class GigyaAction {
 			$return[] = $this->gigyaSyncLoginSession( 'raas', $session_options, $expiration );
 		}
 
-		echo json_encode( $return );
-
-		wp_die();
+		wp_send_json( $return );
 	}
 
 	public function ajaxScreenSetError() {
