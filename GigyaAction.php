@@ -677,6 +677,8 @@ class GigyaAction {
 	 */
 	public function ajaxCleanDB() {
 		if ( current_user_can( 'manage_options' ) ) {
+			check_ajax_referer( 'gigya_clean_db', 'nonce' );
+
 			require_once GIGYA__PLUGIN_DIR . 'install.php';
 			GigyaInstall::cleanDB();
 		}
