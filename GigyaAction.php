@@ -762,7 +762,7 @@ class GigyaAction {
 			if ( ! empty( $merged_array ) ) {
 				$message .= '<br>* ' . $full_file_name;
 				foreach ( $merged_array as $user ) {
-					fputcsv( $file, $user );
+					fputcsv( $file, array_map( array( self::class, 'csvSafeCell' ), $user ) );
 				}
 			}
 			fclose( $file );
@@ -775,6 +775,21 @@ class GigyaAction {
 		}
 
 		wp_send_json_success( $message );
+	}
+
+	/**
+	 * Make a value safe to open in a spreadsheet application
+	 *
+	 * @param mixed $value
+	 *
+	 * @return mixed
+	 */
+	public static function csvSafeCell( $value ) {
+		if ( is_string( $value ) and $value !== '' and strpos( "=+-@\t\r", $value[0] ) !== false ) {
+			return "'" . $value;
+		}
+
+		return $value;
 	}
 
 	/**
