@@ -598,7 +598,7 @@ class GigyaAction {
 			add_user_meta( $uid, 'gigya_uid', self::$validated_gigya_uid );
 		}
 		/* New user was registered through our custom extra-details form. */
-		if ( isset( $_POST['form_name'] ) and $_POST['form_name'] == 'registerform-gigya-extra' and ! empty( $_POST['gigyaUID'] ) ) {
+		if ( $this->login_options['mode'] == 'wp_sl' and isset( $_POST['form_name'] ) and $_POST['form_name'] == 'registerform-gigya-extra' and ! empty( $_POST['gigyaUID'] ) ) {
 			add_user_meta( $uid, 'gigya_uid', $_POST['gigyaUID'] );
 		}
 
